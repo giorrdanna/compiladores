@@ -1,100 +1,74 @@
+"""
+T3 - Analisador sintático LR(1) e tradução para Python.
+
+    python main.py arquivo.txt            valida e traduz (gera arquivo.py)
+    python main.py arquivo.txt --passos   mostra também a pilha passo a passo
+    python main.py --tabela               mostra a gramática, o autômato e a tabela
+"""
+
+import os
 import sys
 
+from gramatica import imprimir_gramatica
 from lexer import Lexer
+from lr1 import imprimir_automato, imprimir_tabela
+from parser import ErroSintatico, analisar
+
+PASTA = os.path.dirname(os.path.abspath(__file__))
+ARQUIVOS_DO_COMPILADOR = {
+    os.path.join(PASTA, nome)
+    for nome in ("main.py", "lexer.py", "tokens.py", "gramatica.py", "lr1.py", "parser.py", "tradutor.py")
+}
 
 
-PROGRAMA_EXEMPLO = """
-programa limpeza
-inicio
-    // programa de limpeza com desvio de obstaculo
-    repetir 3 {
-        mover;
-        se sujo {
-            limpar;
-        }
-        direita;
-    }
-    se obstaculo {
-        direita;
-    } senao {
-        mover;
-    }
-    voltar_base;
-fim
-"""
+def compilar(caminho, mostrar_passos):
+    with open(caminho, encoding="utf-8") as f:
+        codigo = f.read()
 
-PROGRAMA_COM_ERRO = """
-programa teste
-inicio
-    mover @;
-    se sujo # limpar;
-fim
-"""
-
-
-def imprimir_resultado(tokens, erros):
-    print(f"{'LINHA':<7}{'COLUNA':<9}{'LEXEMA':<16}{'TOKEN'}")
-    print("-" * 52)
-    for tok in tokens:
-        lexema_exibido = tok.lexema if tok.lexema else "<<EOF>>"
-        print(f"{tok.linha:<7}{tok.coluna:<9}{lexema_exibido:<16}{tok.tipo}")
-
+    # 1) Análise léxica (T2). Se houver erro léxico, o parser não roda.
+    tokens, erros = Lexer(codigo).tokenizar()
     if erros:
-        print("\nErros léxicos encontrados:")
+        print("Erros léxicos encontrados:")
         for e in erros:
             print(f"  - {e}")
-    else:
-        print("\nNenhum erro léxico encontrado.")
+        return 1
 
+    # 2) Análise sintática LR(1) + tradução.
+    try:
+        linhas = analisar(tokens, mostrar_passos)
+    except ErroSintatico as e:
+        print(e)
+        return 1
 
-def rodar(nome, codigo):
-    print("=" * 60)
-    print(nome)
-    print("=" * 60)
-    lexer = Lexer(codigo)
-    tokens, erros = lexer.tokenizar()
-    imprimir_resultado(tokens, erros)
-    print()
+    traducao = "\n".join(linhas)
+    saida = os.path.splitext(caminho)[0] + ".py"
+    if os.path.abspath(saida) in ARQUIVOS_DO_COMPILADOR:
+        print(f"Tradução não gravada: {saida} é um arquivo do próprio compilador.")
+        return 1
+    with open(saida, "w", encoding="utf-8") as f:
+        f.write(traducao + "\n" if traducao else "")
 
-
-def ler_codigo_do_terminal():
-    """
-    Lê linhas digitadas pelo usuário até encontrar uma linha vazia.
-    Retorna o código digitado como uma única string, pronta para o Lexer.
-    """
-    print("Digite o código do robô (finalize com uma linha vazia):\n")
-    linhas = []
-    while True:
-        try:
-            linha = input()
-        except EOFError:
-            # Também aceita Ctrl+D / Ctrl+Z como forma de encerrar
-            break
-        if linha == "":
-            break
-        linhas.append(linha)
-    return "\n".join(linhas)
-
-
-def modo_interativo():
-    codigo = ler_codigo_do_terminal()
-    print()
-    rodar("RESULTADO DA ANÁLISE LÉXICA", codigo)
+    print("Programa aceito: nenhum erro léxico ou sintático.\n")
+    print("Tradução para Python:")
+    print(traducao if traducao else "(programa vazio)")
+    print(f"\n(tradução gravada em {saida})")
+    return 0
 
 
 def main():
-    if len(sys.argv) > 1:
-        if sys.argv[1] == "--demo":
-            rodar("PROGRAMA VÁLIDO (com extensão de obstáculo e comentário)", PROGRAMA_EXEMPLO)
-            rodar("PROGRAMA COM ERROS LÉXICOS PROPOSITAIS", PROGRAMA_COM_ERRO)
-        else:
-            caminho = sys.argv[1]
-            with open(caminho, encoding="utf-8") as f:
-                codigo = f.read()
-            rodar(f"ARQUIVO: {caminho}", codigo)
-    else:
-        modo_interativo()
+    sys.stdout.reconfigure(encoding="utf-8")  # para imprimir → e ε no Windows
+    args = sys.argv[1:]
+    if args == ["--tabela"]:
+        imprimir_gramatica()
+        print()
+        imprimir_automato()
+        imprimir_tabela()
+        return 0
+    if len(args) in (1, 2) and not args[0].startswith("--") and args[1:] in ([], ["--passos"]):
+        return compilar(args[0], mostrar_passos=len(args) == 2)
+    print(__doc__)
+    return 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

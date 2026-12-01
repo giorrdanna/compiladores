@@ -1,0 +1,5 @@
+programa teste
+inicio
+    mover
+    limpar;
+fim

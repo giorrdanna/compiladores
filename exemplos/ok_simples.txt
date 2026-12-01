@@ -1,0 +1,6 @@
+programa simples
+inicio
+    mover;
+    direita;
+    limpar;
+fim

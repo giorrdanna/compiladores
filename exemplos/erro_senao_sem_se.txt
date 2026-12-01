@@ -1,0 +1,4 @@
+programa teste
+inicio
+    senao { mover; }
+fim
