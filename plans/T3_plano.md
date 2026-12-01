@@ -146,9 +146,28 @@ Cada produção tem uma função que recebe os valores dos filhos e devolve **um
 | 10 `SE s bloco` | `["if s:"] + indentar(bloco)` |
 | 11 `SE s b1 SENAO b2` | `["if s:"] + indentar(b1) + ["else:"] + indentar(b2)` |
 | 2 / 3 `lista_comandos` | concatena listas / `[]` |
-| 1 `programa` | cabeçalho + `def <id>(robo):` + corpo indentado + chamada |
+| 1 `programa` | **padrão:** só as linhas de `lista_comandos`, no nível raiz · **`--completo`:** cabeçalho + `def <id>(robo):` + corpo indentado + chamada |
 
-Exemplo de saída para o programa do README:
+**Saída padrão (formato do enunciado).** São só as linhas `robo.xxx()`, com `for`/`if` indentados a partir do nível raiz. Para `mover; direita; limpar;`, a saída fica exatamente igual à do enunciado:
+```python
+robo.mover()
+robo.direita()
+robo.limpar()
+```
+Para o programa do README:
+```python
+for _ in range(2):
+    robo.mover()
+    if robo.sujo():
+        robo.limpar()
+    if robo.obstaculo():
+        robo.esquerda()
+    else:
+        robo.direita()
+robo.voltar_base()
+```
+
+**Com `--completo` (opcional).** Envolve o mesmo corpo num programa executável. A tradução das regras 2 a 14 não muda; só a regra 1 acrescenta o cabeçalho:
 ```python
 # Programa: rotina_limpeza (traduzido pelo compilador do robô)
 from robo import Robo
@@ -166,23 +185,31 @@ def rotina_limpeza(robo):
 
 rotina_limpeza(Robo())
 ```
-O resultado é gravado em `<arquivo>.py`. **Extra opcional (barato e impressiona):** um `robo.py` com uma classe `Robo` que só imprime as ações e sorteia os sensores. Assim o programa traduzido pode ser **executado de verdade** na apresentação.
+O resultado é impresso na tela e gravado em `<arquivo>.py`. Programa vazio (`inicio fim`): no modo padrão a saída é vazia; com `--completo`, o corpo do `def` vira `pass`. **Extra opcional (barato e impressiona):** um `robo.py` com uma classe `Robo` que só imprime as ações e sorteia os sensores. Com `--completo`, o programa traduzido pode ser **executado de verdade** na apresentação.
 
 ### 4.6 Mensagens de erro
 
 - **Léxico:** reaproveita o `tokenizar()` do T2, que já junta todos os erros com linha e coluna. Se houver erro léxico, eles são exibidos e a análise sintática **não é executada** (regra simples e fácil de justificar).
-- **Sintático:** quando `ACTION[estado][token]` está vazia, mostra a linha, a coluna, o token encontrado e os tokens esperados (as chaves de `ACTION[estado]`, com nomes legíveis):
+- **Sintático:** quando `ACTION[estado][token]` está vazia, mostra a linha, a coluna, o token encontrado e os tokens esperados (as chaves de `ACTION[estado]`):
   ```
   ERRO sintático na linha 5, coluna 9: encontrado 'limpar' (TK_LIMPAR),
   esperado: ';'
   ```
+  - **Nomes legíveis:** um dicionário `NOME_LEGIVEL` em `gramatica.py` converte cada terminal para exibição. Os esperados aparecem só com o nome legível, nunca como `TK_*`:
+    `TK_PONTO_VIRGULA → ';'`, `TK_ABRE_CHAVE → '{'`, `TK_FECHA_CHAVE → '}'`, `TK_NUM → número`, `TK_ID → identificador`, `TK_EOF → fim do arquivo` e as palavras reservadas entre aspas (`'fim'`, `'senao'`...). Os nomes legíveis das palavras reservadas saem do inverso de `PALAVRAS_RESERVADAS` (`tokens.py`). Se houver vários esperados, eles são separados por vírgula, em ordem alfabética, para a saída ser sempre a mesma.
+  - **Fim do arquivo:** o lexer cria o `TK_EOF` com lexema `""`. Por isso, quando o token encontrado é `TK_EOF`, a mensagem diz **`encontrado fim do arquivo`** em vez de `encontrado ''`:
+    ```
+    ERRO sintático na linha 9, coluna 1: encontrado fim do arquivo,
+    esperado: 'direita', 'esquerda', 'fim', 'limpar', 'mover', 'repetir', 'se', 'voltar_base'
+    ```
   A análise **para no primeiro erro sintático**. Recuperação de erros (modo pânico) não é exigida e só complicaria a explicação. Se der tempo, fica como extra.
 
 ### 4.7 `main.py`
 
 ```
-python main.py arquivo.txt            # lexer → parser → tradução (gera arquivo.py)
-python main.py arquivo.txt --passos   # mostra a pilha passo a passo
+python main.py arquivo.txt              # lexer → parser → tradução no formato do enunciado (gera arquivo.py)
+python main.py arquivo.txt --completo   # tradução com cabeçalho + def + chamada (executável com robo.py)
+python main.py arquivo.txt --passos     # mostra a pilha passo a passo
 python main.py --tabela               # imprime estados do autômato + tabela ACTION/GOTO
 python main.py --demo                 # roda todos os exemplos/
 ```
@@ -196,7 +223,7 @@ python main.py --demo                 # roda todos os exemplos/
 | 24–25/11 | `gramatica.py` + `lr1.py` (FIRST, closure, goto, coleção) | imprime 61 estados, 0 conflitos |
 | 26/11 | Tabela ACTION/GOTO + `parser.py` (só valida) | `teste.txt` é aceito; `--passos` funciona |
 | 27/11 | Erros sintáticos + arquivos de `exemplos/` | cada exemplo dá a mensagem esperada |
-| 28/11 | `tradutor.py` + gravação do `.py` (+ `robo.py` opcional) | o `.py` gerado roda sem erro |
+| 28/11 | `tradutor.py` + gravação do `.py` (+ `robo.py` opcional) | saída padrão igual à do enunciado; com `--completo`, o `.py` roda sem erro |
 | 29/11 | Atualizar README, revisar e ensaiar a apresentação | os dois membros sabem explicar cada arquivo |
 | 30/11 | Folga / ajustes | — |
 | 01/12 | Entrega (zip igual ao do T2) | — |
@@ -209,14 +236,14 @@ python main.py --demo                 # roda todos os exemplos/
 
 | Arquivo | Esperado |
 |---|---|
-| `ok_simples.txt` (`mover; direita; limpar;`) | aceito; tradução igual à do enunciado |
-| `ok_completo.txt` (repetir aninhado, se/senao, obstaculo, comentário) | aceito; `.py` executa |
-| programa com `inicio fim` vazio | aceito (testa `lista_comandos → ε`) |
+| `ok_simples.txt` (`mover; direita; limpar;`) | aceito; saída padrão **exatamente** `robo.mover()` / `robo.direita()` / `robo.limpar()` |
+| `ok_completo.txt` (repetir aninhado, se/senao, obstaculo, comentário) | aceito; com `--completo`, o `.py` executa |
+| programa com `inicio fim` vazio | aceito (testa `lista_comandos → ε`); saída padrão vazia |
 | `mover` sem `;` | erro sintático: esperado `;` |
 | `se sujo limpar;` (sem chaves) | erro sintático: esperado `{` |
 | `senao { ... }` sem `se` | erro sintático |
 | `repetir { ... }` sem número | erro sintático: esperado número |
-| falta `fim` | erro sintático no `TK_EOF` |
+| falta `fim` | erro sintático: `encontrado fim do arquivo`, esperados com nomes legíveis (incluindo `'fim'`) |
 | `mover @;` | erro léxico; parser não roda |
 
 ---
@@ -225,6 +252,6 @@ python main.py --demo                 # roda todos os exemplos/
 
 1. Mostrar a gramática aumentada e numerada (`gramatica.py`).
 2. `python main.py --tabela`: os estados do autômato e a tabela, ligando ao Closure/Goto dos slides.
-3. `python main.py exemplos/ok_simples.txt --passos`: a pilha shift/reduce.
-4. `ok_completo.txt`: mostrar o `.py` gerado e executá-lo.
+3. `python main.py exemplos/ok_simples.txt --passos`: a pilha shift/reduce, terminando na tradução igual à do enunciado.
+4. `ok_completo.txt`: mostrar a tradução padrão e depois rodar com `--completo` para executar o `.py` gerado.
 5. Exemplos de erro léxico e sintático.
